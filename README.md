@@ -1,9 +1,9 @@
-# Codelab Modul 6 — Content-Based Movie Recommendation
+# ciné. — Content-Based Movie Recommendation
 
 Codelab Modul 6 Machine Learning (Web Model Deployment) — Universitas Muhammadiyah Malang  
 Ahmad Hamdan Hamidiy — 202310370311194
 
-Content-Based Movie Recommendation menggunakan Streamlit, TF-IDF (judul dan genre), dan Nearest Neighbors dengan cosine similarity. Seluruh dataset dan model menggunakan enam file asli materi Modul 6 tanpa training ulang.
+Aplikasi rekomendasi film berbasis Content-Based Filtering menggunakan Streamlit, TF-IDF Vectorizer (judul dan genre), dan Nearest Neighbors (cosine similarity) dengan dataset serta model terlatih asli Modul 6 tanpa training ulang.
 
 ## Menjalankan Aplikasi (PDM)
 
@@ -13,9 +13,9 @@ python -m pdm run test
 python -m pdm run start
 ```
 
-*(Jika `python` di terminal mengarah ke versi lain tanpa PDM, gunakan `py -3.12 -m pdm ...`.)*
+*(Jika `python` di terminal mengarah ke interpreter lain tanpa PDM, gunakan `py -3.12 -m pdm ...`.)*
 
-Alternatif tanpa PDM:
+Alternatif tanpa PDM (juga kompatibel dengan Streamlit Community Cloud dengan main file `src/app.py`):
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -25,39 +25,39 @@ python -m streamlit run src/app.py
 ## Struktur Project
 
 ```text
-Codelab_Modul_6/
+codelab-194/
+├── .streamlit/
+│   └── config.toml             # Tema dark monochrome (#101010 / #F5F5F5)
 ├── src/
-│   ├── app.py                  # Aplikasi Streamlit (3 section editorial)
+│   ├── app.py                  # Aplikasi Streamlit (antarmuka & pengelolaan state)
 │   ├── recommender.py          # Preprocessing, model loading, & cosine recommender
+│   ├── styles.css              # Stylesheet monochrome minimalis (Geist)
 │   ├── movies.csv
 │   ├── ratings.csv
 │   ├── titles_index.csv
 │   ├── nn_model.pkl
 │   ├── tfidf_genre.pkl
 │   └── tfidf_title.pkl
-├── components/
-│   └── cinematic/
-│       └── hero.html           # Section 01: Three.js 3D Film Reel + Scroll Choreography
 ├── assets/
-│   ├── images/                 # WebP analog cinema fallback & catalogue artwork
-│   ├── textures/               # 35mm analog film grain texture
-│   └── icons/                  # Minimal Swiss SVG favicon
+│   └── icons/
+│       └── favicon.svg         # Favicon monokrom minimal
 ├── tests/
 │   └── test_recommender.py     # Unit test backend (5 skenario)
-├── .streamlit/
-│   └── config.toml             # Tema Warm Ivory & Cinema Red
 ├── pyproject.toml
+├── pdm.lock
 ├── requirements.txt
 └── README.md
 ```
 
-## Fitur & Desain
+## Fitur Utama
 
-- **Section 01 — Cinematic Hero:** Judul `Content-Based Movie Recommendation`, gulungan film 3D metalik prosedural berbasis Three.js (WebGL) dengan fallback WebP, *masked text reveal*, interaksi kursor halus, serta transisi scroll progresif dari Obsidian Black (`#101010`) ke Warm Ivory (`#F1EFE7`).
-- **Section 02 — Movie Discovery:** Layout editorial asimetris dengan input judul film, batas jumlah rekomendasi (`1–20`), tombol `Find Movies`, daftar seluruh `9,446` film tersedia (`Title`, `Year`, `Genres`) dalam expander, dan visual *analog film strip* yang bergerak mengikuti scroll.
-- **Section 03 — Recommendation Results:** Katalog editorial bergaya Swiss menampilkan ranking, judul, tahun rilis asli dari `movies.csv`, genre, dan skor cosine similarity (3 desimal) langsung dari model asli, beserta saran judul apabila terjadi typo.
+- **Pencarian Rekomendasi:** input judul film berbasis teks, batas jumlah rekomendasi (`1–20`, default `5`), dan tombol `Cari Rekomendasi`.
+- **Pengelolaan State:** inference hanya dijalankan saat form disubmit (`st.session_state`), sehingga membuka expander atau rerun tidak menjalankan ulang model dan hasil pencarian tetap tersimpan.
+- **Daftar Film Tersedia:** menampilkan ringkasan `9.446` judul film dan tabel referensi di dalam expander.
+- **Hasil Rekomendasi Editorial:** daftar bernomor dengan judul, metadata genre/tahun (hanya ditampilkan apabila pemetaannya tidak ambigu pada dataset), dan skor cosine similarity (3 angka desimal).
+- **Deteksi Typo & Validasi:** memberikan saran judul mirip apabila terjadi kesalahan penulisan serta menangani judul tidak ditemukan dan input kosong.
 
 ## Hasil Pengujian
 
-- **Unit Test Backend (`pdm run test`):** 5/5 lulus (`test_data_alignment`, `test_normalization_and_limit`, `test_recommendations`, `test_typo_suggestions`, `test_unknown_title`).
-- **Verifikasi UI (`AppTest`):** `Toy Story` (`1995`), `Paranormal Activity` (10 rekomendasi, `Paranormal Activity 3` — `0.890`), saran typo (`Paranorml Activity`), dan judul tidak ditemukan (`zzzzqqq`) seluruhnya cocok 100% dengan output model asli.
+- `pdm run test`: 5/5 unit test backend lulus (`OK`).
+- Uji fungsional UI (`AppTest`): pencarian `Toy Story`, `Paranormal Activity`, batas `1` dan `20`, saran typo (`Paranorml Activity`), judul tidak ditemukan (`zzzzqqq`), input kosong, serta persistensi hasil pada rerun seluruhnya lulus dan konsisten 100% dengan model asli.
