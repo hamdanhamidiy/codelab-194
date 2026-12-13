@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --obsidian: #101010;
+    --ivory: #F1EFE7;
+    --charcoal: #222222;
+    --silver: #A5A5A5;
+    --red: #C93C32;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--obsidian);
+    color: var(--ivory);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  #hero-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background-color: #101010;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 44px 32px 44px;
+    transition: background-color 0.08s linear;
+  }
+
+  /* Subtle 35mm analog film grain overlay */
+  .grain-overlay {
+    position: absolute;
+    inset: 0;
+    background-image: url("__GRAIN_URI__");
+    background-repeat: repeat;
+    opacity: 0.055;
+    mix-blend-mode: overlay;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* WebGL canvas & graceful fallback image */
+  #reel-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #reel-canvas.ready { opacity: 1; }
+
+  #fallback-visual {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 1;
+    opacity: 0.92;
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+  #fallback-visual.hidden { display: none; }
+
+  /* Analog film strip appearing on Scene C transition */
+  .edge-filmstrip {
+    position: absolute;
+    top: -10%;
+    right: 36px;
+    width: 54px;
+    height: 120%;
+    z-index: 3;
+    opacity: 0;
+    transform: translateX(40px);
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-left: 1px solid rgba(16, 16, 16, 0.25);
+    border-right: 1px solid rgba(16, 16, 16, 0.25);
+    padding: 6px 5px;
+    background: rgba(16, 16, 16, 0.08);
+    will-change: transform, opacity;
+  }
+  .sprocket-frame {
+    flex: 0 0 42px;
+    border: 1px solid rgba(16, 16, 16, 0.32);
+    background: rgba(16, 16, 16, 0.12);
+    position: relative;
+  }
+  .sprocket-frame::before,
+  .sprocket-frame::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 4px;
+    height: 7px;
+    transform: translateY(-50%);
+    background: rgba(241, 239, 231, 0.7);
+  }
+  .sprocket-frame::before { left: -4px; }
+  .sprocket-frame::after { right: -4px; }
+
+  /* Minimal Swiss Top Navigation */
+  .top-nav {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(241, 239, 231, 0.14);
+  }
+  .nav-brand {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .nav-wordmark {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    color: currentColor;
+  }
+  .nav-wordmark span { color: var(--red); }
+  .nav-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--silver);
+  }
+  .nav-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 28px;
+  }
+  .nav-btn {
+    background: none;
+    border: none;
+    color: currentColor;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 4px 0;
+    position: relative;
+    opacity: 0.78;
+    transition: opacity 0.2s ease;
+  }
+  .nav-btn:hover { opacity: 1; }
+  .nav-btn::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 1px;
+    background: var(--red);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .nav-btn:hover::after { transform: scaleX(1); }
+
+  /* Center Editorial Composition */
+  .hero-center {
+    position: relative;
+    z-index: 8;
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    align-items: end;
+    gap: 32px;
+    pointer-events: none;
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+  .hero-title-wrap {
+    transform-origin: left bottom;
+    will-change: transform, opacity;
+  }
+  .kicker {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--silver);
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .kicker-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--red);
+    display: inline-block;
+  }
+  .mask-line {
+    overflow: hidden;
+    display: block;
+  }
+  .hero-wordmark {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: clamp(38px, 5.4vw, 76px);
+    font-weight: 700;
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    color: currentColor;
+    display: inline-block;
+    transform: translateY(105%);
+    animation: maskReveal 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.15s forwards;
+  }
+  .hero-wordmark .dot { color: var(--red); }
+
+  .hero-right {
+    justify-self: end;
+    max-width: 340px;
+    pointer-events: auto;
+    transform: translateY(18px);
+    opacity: 0;
+    animation: fadeUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.45s forwards;
+  }
+  .hero-desc {
+    font-size: 16px;
+    line-height: 1.5;
+    color: currentColor;
+    opacity: 0.84;
+    margin-bottom: 22px;
+    font-weight: 400;
+  }
+  .cta-explore {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--ivory);
+    color: var(--obsidian);
+    border: 1px solid var(--ivory);
+    padding: 13px 24px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease;
+  }
+  .cta-explore:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: var(--ivory);
+  }
+  .cta-arrow {
+    display: inline-block;
+    transition: transform 0.22s ease;
+  }
+  .cta-explore:hover .cta-arrow {
+    transform: translateY(3px);
+  }
+
+  /* Bottom Bar + Vertical Scroll Indicator */
+  .hero-bottom {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding-top: 16px;
+    border-top: 1px solid rgba(241, 239, 231, 0.14);
+  }
+  .scene-readout {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--silver);
+  }
+  .scroll-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: currentColor;
+    opacity: 0.78;
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+  .scroll-line {
+    width: 1px;
+    height: 30px;
+    background: rgba(241, 239, 231, 0.24);
+    position: relative;
+    overflow: hidden;
+  }
+  .scroll-line::after {
+    content: "";
+    position: absolute;
+    top: -100%;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--red);
+    animation: scrollTick 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  @keyframes maskReveal {
+    to { transform: translateY(0); }
+  }
+  @keyframes fadeUp {
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes scrollTick {
+    0% { top: -100%; }
+    50% { top: 0%; }
+    100% { top: 100%; }
+  }
+
+  @media (max-width: 760px) {
+    #hero-root { padding: 18px 18px 20px 18px; }
+    .nav-sub { display: none; }
+    .nav-links { gap: 14px; }
+    .hero-center {
+      grid-template-columns: 1fr;
+      align-items: start;
+      gap: 18px;
+    }
+    .hero-right { justify-self: start; }
+    .hero-desc {
+      text-shadow: 0 2px 14px rgba(16, 16, 16, 0.85);
+    }
+    .edge-filmstrip { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero-wordmark, .hero-right {
+      animation: none !important;
+      transform: none !important;
+      opacity: 1 !important;
+    }
+    .scroll-line::after { animation: none !important; top: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="hero-root">
+  <img id="fallback-visual" src="__FALLBACK_URI__" alt="35mm Metallic Film Reel" />
+  <canvas id="reel-canvas" aria-label="Interactive 3D Film Reel"></canvas>
+  <div class="grain-overlay"></div>
+
+  <div class="edge-filmstrip" id="edge-filmstrip" aria-hidden="true">
+    <div class="sprocket-frame"></div><div class="sprocket-frame"></div>
+    <div class="sprocket-frame"></div><div class="sprocket-frame"></div>
+    <div class="sprocket-frame"></div><div class="sprocket-frame"></div>
+    <div class="sprocket-frame"></div><div class="sprocket-frame"></div>
+    <div class="sprocket-frame"></div><div class="sprocket-frame"></div>
+    <div class="sprocket-frame"></div><div class="sprocket-frame"></div>
+  </div>
+
+  <header class="top-nav" id="top-nav">
+    <div class="nav-brand">
+      <div class="nav-wordmark">Movie Recommendation<span>.</span></div>
+      <div class="nav-sub">Codelab Modul 6 · Machine Learning</div>
+    </div>
+    <nav class="nav-links">
+      <button class="nav-btn" type="button" onclick="scrollToSection('cine-discovery')">Pencarian</button>
+      <button class="nav-btn" type="button" onclick="scrollToSection('cine-results')">Rekomendasi</button>
+    </nav>
+  </header>
+
+  <main class="hero-center">
+    <div class="hero-title-wrap" id="hero-title-wrap">
+      <div class="kicker"><span class="kicker-dot"></span>01 / MODUL 6 · __TOTAL_MOVIES__ FILM TERSEDIA</div>
+      <span class="mask-line"><h1 class="hero-wordmark">Content-Based<br/>Movie<br/>Recommendation<span class="dot">.</span></h1></span>
+    </div>
+
+    <div class="hero-right" id="hero-right">
+      <p class="hero-desc">Sistem rekomendasi film berbasis TF-IDF dan Nearest Neighbors menggunakan cosine similarity.</p>
+      <button class="cta-explore" type="button" onclick="scrollToSection('cine-discovery')">
+        <span>Cari Film</span>
+        <span class="cta-arrow">↓</span>
+      </button>
+    </div>
+  </main>
+
+  <footer class="hero-bottom" id="hero-bottom">
+    <div class="scene-readout" id="scene-readout">SCENE A · ARRIVAL — 00%</div>
+    <button class="scroll-cue" type="button" onclick="scrollToSection('cine-discovery')">
+      <span>Scroll</span>
+      <span class="scroll-line"></span>
+    </button>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(function () {
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.getElementById('hero-root');
+  const titleWrap = document.getElementById('hero-title-wrap');
+  const heroRight = document.getElementById('hero-right');
+  const topNav = document.getElementById('top-nav');
+  const heroBottom = document.getElementById('hero-bottom');
+  const readout = document.getElementById('scene-readout');
+  const filmstrip = document.getElementById('edge-filmstrip');
+  const fallbackImg = document.getElementById('fallback-visual');
+  const canvas = document.getElementById('reel-canvas');
+
+  window.scrollToSection = function (id) {
+    try {
+      const pdoc = window.parent.document;
+      const target = pdoc.getElementById(id);
+      if (target) {
+        target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+    } catch (e) {}
+  };
+
+  // Helper: interpolate Obsidian (#101010) -> Warm Ivory (#F1EFE7)
+  function lerpColor(t) {
+    const r = Math.round(16 + (241 - 16) * t);
+    const g = Math.round(16 + (239 - 16) * t);
+    const b = Math.round(16 + (231 - 16) * t);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+  function lerpInk(t) {
+    const r = Math.round(241 + (16 - 241) * t);
+    const g = Math.round(239 + (16 - 239) * t);
+    const b = Math.round(231 + (16 - 231) * t);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  // Procedural Three.js 35mm Metallic Film Reel
+  let renderer = null, scene = null, camera = null, reelGroup = null;
+  let webglActive = false;
+
+  function initThree() {
+    if (typeof window.THREE === 'undefined') return false;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+
+      scene = new THREE.Scene();
+      const baseCamZ = (window.innerWidth / Math.max(window.innerHeight, 1)) < 0.85 ? 10.4 : 7.6;
+      camera = new THREE.PerspectiveCamera(34, window.innerWidth / Math.max(window.innerHeight, 1), 0.1, 100);
+      camera.position.set(0, 0.15, baseCamZ);
+
+      // Studio lighting (Obsidian mood + Warm Ivory key + Cinema Red edge glint)
+      const ambient = new THREE.AmbientLight(0xf1efe7, 0.45);
+      scene.add(ambient);
+
+      const keyLight = new THREE.DirectionalLight(0xf1efe7, 2.8);
+      keyLight.position.set(4.5, 5.2, 5.5);
+      scene.add(keyLight);
+
+      const rimSilver = new THREE.DirectionalLight(0xa5a5a5, 1.6);
+      rimSilver.position.set(-5.0, -2.5, 3.0);
+      scene.add(rimSilver);
+
+      const redGlint = new THREE.PointLight(0xc93c32, 3.2, 14);
+      redGlint.position.set(2.4, -2.2, 3.2);
+      scene.add(redGlint);
+
+      reelGroup = new THREE.Group();
+
+      // Materials
+      const metalMat = new THREE.MeshStandardMaterial({
+        color: 0x2c2c2c,
+        metalness: 0.88,
+        roughness: 0.28,
+      });
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: 0xd8d5cc,
+        metalness: 0.92,
+        roughness: 0.22,
+      });
+      const filmCoilMat = new THREE.MeshStandardMaterial({
+        color: 0x161412,
+        metalness: 0.25,
+        roughness: 0.55,
+      });
+      const redAccentMat = new THREE.MeshStandardMaterial({
+        color: 0xc93c32,
+        metalness: 0.65,
+        roughness: 0.3,
+      });
+
+      // Build precision flange with 5 circular cinema cutouts
+      const flangeShape = new THREE.Shape();
+      flangeShape.absarc(0, 0, 2.05, 0, Math.PI * 2, false);
+
+      // Center spindle hole
+      const centerHole = new THREE.Path();
+      centerHole.absarc(0, 0, 0.32, 0, Math.PI * 2, true);
+      flangeShape.holes.push(centerHole);
+
+      // 5 iconic reel cutouts
+      const numHoles = 5;
+      for (let i = 0; i < numHoles; i++) {
+        const a = (i / numHoles) * Math.PI * 2;
+        const hx = Math.cos(a) * 1.18;
+        const hy = Math.sin(a) * 1.18;
+        const hole = new THREE.Path();
+        hole.absarc(hx, hy, 0.44, 0, Math.PI * 2, true);
+        flangeShape.holes.push(hole);
+      }
+
+      const extrudeGeo = new THREE.ExtrudeGeometry(flangeShape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelThickness: 0.025,
+        bevelSize: 0.02,
+        bevelSegments: 3,
+        curveSegments: 48,
+      });
+      extrudeGeo.center();
+
+      const frontFlange = new THREE.Mesh(extrudeGeo, metalMat);
+      frontFlange.position.z = 0.34;
+      reelGroup.add(frontFlange);
+
+      const backFlange = new THREE.Mesh(extrudeGeo, metalMat);
+      backFlange.position.z = -0.34;
+      reelGroup.add(backFlange);
+
+      // Brushed outer metallic rings
+      const outerRingGeo = new THREE.TorusGeometry(2.05, 0.045, 16, 80);
+      const frontRing = new THREE.Mesh(outerRingGeo, rimMat);
+      frontRing.position.z = 0.36;
+      reelGroup.add(frontRing);
+
+      const backRing = new THREE.Mesh(outerRingGeo, rimMat);
+      backRing.position.z = -0.36;
+      reelGroup.add(backRing);
+
+      // Analog 35mm celluloid film wound inside
+      const filmCoilGeo = new THREE.CylinderGeometry(1.72, 1.72, 0.56, 64);
+      filmCoilGeo.rotateX(Math.PI / 2);
+      const filmCoil = new THREE.Mesh(filmCoilGeo, filmCoilMat);
+      reelGroup.add(filmCoil);
+
+      // Center metallic hub (dark gunmetal so ivory typography stays high-contrast) + Cinema Red precision ring
+      const hubGeo = new THREE.CylinderGeometry(0.54, 0.54, 0.78, 48);
+      hubGeo.rotateX(Math.PI / 2);
+      const hub = new THREE.Mesh(hubGeo, metalMat);
+      reelGroup.add(hub);
+
+      const redRingGeo = new THREE.TorusGeometry(0.55, 0.028, 12, 64);
+      const redRing = new THREE.Mesh(redRingGeo, redAccentMat);
+      redRing.position.z = 0.39;
+      reelGroup.add(redRing);
+
+      // Subtle trailing celluloid strip tail
+      const tailGeo = new THREE.BoxGeometry(0.02, 2.2, 0.42);
+      const tail = new THREE.Mesh(tailGeo, filmCoilMat);
+      tail.position.set(1.78, -1.1, 0);
+      tail.rotation.z = 0.14;
+      reelGroup.add(tail);
+
+      reelGroup.rotation.set(0.24, -0.42, 0.0);
+      scene.add(reelGroup);
+
+      fallbackImg.classList.add('hidden');
+      canvas.classList.add('ready');
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  webglActive = initThree();
+
+  // Resize handler
+  window.addEventListener('resize', () => {
+    if (webglActive && renderer && camera) {
+      camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+    }
+  });
+
+  // Subtle cursor tracking
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+  window.addEventListener('mousemove', (e) => {
+    pointer.tx = (e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+    pointer.ty = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+  }, { passive: true });
+
+  // Pause animation when iframe not visible
+  let isVisible = true;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((entries) => {
+      isVisible = entries[0] ? entries[0].isIntersecting : true;
+    }, { threshold: 0.02 }).observe(root);
+  }
+
+  // Read parent Streamlit scroll container smoothly
+  let scrollProgress = 0;
+  let arrival = 0;
+
+  function readParentScroll() {
+    try {
+      const pdoc = window.parent.document;
+      const scroller =
+        pdoc.querySelector('section[data-testid="stMain"]') ||
+        pdoc.querySelector('[data-testid="stAppViewContainer"]') ||
+        pdoc.documentElement;
+      const top = scroller ? scroller.scrollTop : (window.parent.scrollY || 0);
+      const heroH = Math.max(window.innerHeight || 740, 560);
+      return Math.max(0, Math.min(1, top / (heroH * 0.92)));
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  // Also drive Section 02 vertical analog filmstrip on parent page
+  function updateParentFilmstrip(rawScroll) {
+    try {
+      const pdoc = window.parent.document;
+      const strip = pdoc.getElementById('cine-discovery-strip');
+      if (strip) {
+        const scroller =
+          pdoc.querySelector('section[data-testid="stMain"]') ||
+          pdoc.documentElement;
+        const y = scroller ? scroller.scrollTop : 0;
+        strip.style.transform = `translate3d(0, ${(-y * 0.14).toFixed(1)}px, 0)`;
+      }
+    } catch (e) {}
+  }
+
+  function animate(time) {
+    requestAnimationFrame(animate);
+    if (!isVisible) return;
+
+    const targetScroll = reducedMotion ? 0 : readParentScroll();
+    scrollProgress += (targetScroll - scrollProgress) * 0.095;
+    arrival = Math.min(1, arrival + 0.022);
+
+    pointer.x += (pointer.tx - pointer.x) * 0.06;
+    pointer.y += (pointer.ty - pointer.y) * 0.06;
+
+    // Scene C color transition: Obsidian (#101010) -> Warm Ivory (#F1EFE7) between scroll 0.58 and 0.98
+    const bgT = Math.max(0, Math.min(1, (scrollProgress - 0.55) / 0.42));
+    root.style.backgroundColor = lerpColor(bgT);
+    const ink = lerpInk(bgT);
+    root.style.color = ink;
+
+    const borderAlpha = bgT > 0.5 ? 'rgba(16,16,16,0.16)' : 'rgba(241,239,231,0.14)';
+    topNav.style.borderBottomColor = borderAlpha;
+    heroBottom.style.borderTopColor = borderAlpha;
+
+    // Title scale down on scroll
+    const titleScale = 1 - scrollProgress * 0.24;
+    const titleY = -scrollProgress * 36;
+    titleWrap.style.transform = `translate3d(0, ${titleY.toFixed(1)}px, 0) scale(${titleScale.toFixed(4)})`;
+    titleWrap.style.opacity = String(Math.max(0.15, 1 - scrollProgress * 0.85).toFixed(3));
+    heroRight.style.opacity = String(Math.max(0.1, 1 - scrollProgress * 1.1).toFixed(3));
+
+    // Edge filmstrip reveals in Scene C
+    const stripT = Math.max(0, Math.min(1, (scrollProgress - 0.48) / 0.4));
+    filmstrip.style.opacity = String(stripT.toFixed(3));
+    filmstrip.style.transform = `translate3d(${((1 - stripT) * 40).toFixed(1)}px, ${(-scrollProgress * 85).toFixed(1)}px, 0)`;
+
+    // Scene readout
+    const pct = String(Math.round(scrollProgress * 100)).padStart(2, '0');
+    if (scrollProgress < 0.18) {
+      readout.textContent = `SCENE A · ARRIVAL — ${pct}%`;
+    } else if (scrollProgress < 0.62) {
+      readout.textContent = `SCENE B · ROTATION — ${pct}%`;
+    } else {
+      readout.textContent = `SCENE C · TRANSITION — ${pct}%`;
+    }
+
+    updateParentFilmstrip(scrollProgress);
+
+    // 3D Reel choreography (or fallback image transform)
+    if (webglActive && renderer && scene && camera && reelGroup) {
+      const ambientSpin = reducedMotion ? 0 : time * 0.00018;
+      // Progressive rotation driven by scroll
+      reelGroup.rotation.z = -(scrollProgress * Math.PI * 2.2) - ambientSpin;
+      reelGroup.rotation.y = -0.42 + scrollProgress * 1.15 + pointer.x * 0.16;
+      reelGroup.rotation.x = 0.24 - scrollProgress * 0.35 + pointer.y * 0.12;
+
+      // Shift reel to side during Scene C transition
+      reelGroup.position.x = scrollProgress * 1.85;
+      reelGroup.position.y = (1 - arrival) * -0.45 + scrollProgress * 0.25;
+
+      // Camera subtle zoom & orbit on scroll
+      const startZ = (window.innerWidth / Math.max(window.innerHeight, 1)) < 0.85 ? 11.2 : 8.4;
+      camera.position.z = startZ - arrival * 0.85 - scrollProgress * 1.45;
+      camera.position.x = pointer.x * 0.22 - scrollProgress * 0.45;
+      camera.position.y = 0.15 - pointer.y * 0.16;
+      camera.lookAt(reelGroup.position.x * 0.35, 0, 0);
+
+      renderer.render(scene, camera);
+    } else if (fallbackImg) {
+      const s = 1 + scrollProgress * 0.14;
+      const rot = scrollProgress * 12;
+      fallbackImg.style.transform = `scale(${s.toFixed(4)}) rotate(${rot.toFixed(2)}deg) translate3d(${(scrollProgress * 40).toFixed(1)}px, 0, 0)`;
+      fallbackImg.style.opacity = String(Math.max(0.15, 0.92 - bgT * 0.75).toFixed(3));
+    }
+  }
+
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
